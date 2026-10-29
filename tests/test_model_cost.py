@@ -21,8 +21,8 @@ def test_compute_cost_known_model():
 def test_compute_cost_prefix_normalization():
     from src.api.model_cost.pricing import compute_cost
 
-    with_prefix = compute_cost("openai/gpt-4o-mini", 1000, 500)
-    without_prefix = compute_cost("gpt-4o-mini", 1000, 500)
+    with_prefix = compute_cost("openai/gpt-oss-120b", 1000, 500)
+    without_prefix = compute_cost("gpt-oss-120b", 1000, 500)
     assert with_prefix == without_prefix
 
 
@@ -56,12 +56,12 @@ def test_record_usage_and_aggregation(tmp_path):
         from src.api.model_cost.usage import record_usage
         from src.api.model_cost.analysis import get_cost_analysis
 
-        record_usage("gpt-4o-mini", "reasoning", 100, 50)
+        record_usage("openai/gpt-oss-120b", "reasoning", 100, 50)
 
         result = get_cost_analysis()
 
     assert len(result["models"]) == 1
-    assert result["models"][0]["model_id"] == "gpt-4o-mini"
+    assert result["models"][0]["model_id"] == "openai/gpt-oss-120b"
     assert result["models"][0]["calls"] == 1
     assert result["models"][0]["prompt_tokens"] == 100
     assert result["grand_total"]["calls"] == 1
@@ -104,4 +104,4 @@ def test_record_usage_swallows_bad_db(tmp_path):
         from src.api.model_cost.usage import record_usage
 
         # Should NOT raise — errors are swallowed
-        record_usage("gpt-4o-mini", "reasoning", 10, 5)
+        record_usage("openai/gpt-oss-120b", "reasoning", 10, 5)

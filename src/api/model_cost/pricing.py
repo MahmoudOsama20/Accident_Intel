@@ -49,6 +49,11 @@ PRICING: dict[str, dict] = {
         "output_per_1m_usd": 0.0,
         "source": "compute",
     },
+    "gpt-oss-120b": {
+        "input_per_1m_usd": 0.0,
+        "output_per_1m_usd": 0.0,
+        "source": "api",
+    },
     "default/unknown": {
         "input_per_1m_usd": 0.0,
         "output_per_1m_usd": 0.0,

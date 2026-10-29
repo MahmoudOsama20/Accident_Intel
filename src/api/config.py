@@ -31,7 +31,8 @@ class Settings(BaseSettings):
         openai_base_url: Base URL for the OpenAI-compatible reasoning endpoint.
             Empty string means the default OpenAI URL is used.
         reasoning_model: Model name passed to the reasoning service
-            (e.g. ``"gpt-4o-mini"``).
+            (e.g. ``"openai/gpt-oss-120b"``).
+        reasoning_max_tokens: Maximum token budget for the reasoning model response.
         gemini_api_key: Google Gemini API key used by the price agent.
         gemini_model: Gemini model identifier (e.g. ``"gemini-1.5-flash"``).
         video_vlm_api: ``"auto"`` selects local when CUDA is available, otherwise API. ``"local"`` uses the
@@ -78,7 +79,8 @@ class Settings(BaseSettings):
     db_path: Path = PROJECT_ROOT / "data/accident_intel.db"
     openai_api_key: str = ""
     openai_base_url: str = ""
-    reasoning_model: str = "gpt-4o-mini"
+    reasoning_model: str = "openai/gpt-oss-120b"
+    reasoning_max_tokens: int = Field(default=4096, ge=1)
     gemini_api_key: str = ""
     gemini_model: str = "gemini-1.5-flash"
     # Video selection is independent of VLM_API in the repair-cost configuration.

@@ -101,6 +101,7 @@ def analyze_accident(
             api_key=settings.openai_api_key,
             base_url=settings.openai_base_url,
             model=settings.reasoning_model,
+            max_tokens=getattr(settings, "reasoning_max_tokens", 4096),
         )
         report = ReasoningReport.model_validate(raw)
         if not report.overall_assessment.strip():
