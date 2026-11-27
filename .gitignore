@@ -13,6 +13,7 @@ database/
 .qodo
 
 .agents/
+.vscode/
 
 outputs/
 out/

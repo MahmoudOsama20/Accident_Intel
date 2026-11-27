@@ -9,6 +9,8 @@ real mode the function calls
 :func:`reasoning.reasoning_accident.analyze_accident` and validates the
 response against :class:`~schemas.accident.ReasoningReport`.
 """
+import re
+
 _MOCK_REPORT = {
     "overall_assessment": (
         "Based on the video analysis and tracking data, Vehicle 1 appears to have failed to "
@@ -49,6 +51,47 @@ _MOCK_REPORT = {
     ],
 }
 """Canned liability report returned when ``settings.reasoning_mock = True``."""
+
+
+def _canonical_section(value: str) -> str:
+    """Normalize a law citation to a comparable section ID.
+
+    Handles ``VTL-1111``, ``VTL § 1111``, ``1111(a)1``, ``1111-a-1``, and
+    ``1111A1`` all collapsing to the same dashed form.
+    """
+    text = str(value or "").strip().upper()
+    text = re.sub(r"^(?:VTL|SECTION)\b[-\s]*", "", text)
+    text = text.replace("§", "")
+    text = re.sub(r"[()]", "-", text)
+    text = re.sub(r"[^A-Z0-9]+", "-", text)
+    text = re.sub(r"(?<=\d)(?=[A-Z])|(?<=[A-Z])(?=\d)", "-", text)
+    return re.sub(r"-+", "-", text).strip("-")
+
+
+def _is_retrieved_section(citation: str, known_sections: set[str]) -> bool:
+    """Return whether a citation refers to a retrieved section or its subdivision.
+
+    A model often expands ``VTL § 1111`` into ``1111(a)1``.  Such a
+    parenthetical subdivision is accepted when the retrieved base section
+    (``1111``) or one of its retrieved subdivisions (``1111-a``) is present.
+    A separate lettered section such as ``1111-f`` still requires an exact
+    match, so unretrieved owner-liability sections are not accepted merely
+    because the base section was retrieved.
+    """
+    raw = str(citation or "").strip()
+    cited = _canonical_section(raw)
+    if not cited:
+        return False
+    known = {_canonical_section(value) for value in known_sections}
+    known.discard("")
+    if cited in known:
+        return True
+    if "(" in raw or ")" in raw:
+        return any(
+            cited == section or cited.startswith(f"{section}-")
+            for section in known
+        )
+    return False
 
 
 def analyze_accident(
@@ -102,15 +145,20 @@ def analyze_accident(
             base_url=settings.openai_base_url,
             model=settings.reasoning_model,
             max_tokens=getattr(settings, "reasoning_max_tokens", 4096),
+            fact_max_tokens=getattr(settings, "reasoning_fact_max_tokens", 4096),
         )
         report = ReasoningReport.model_validate(raw)
         if not report.overall_assessment.strip():
             raise ValueError("Reasoning returned an empty assessment.")
-        def section_id(value):
-            return str(value).strip().upper().removeprefix("VTL-").removeprefix("§").strip()
-        known_sections = {section_id(law.get("section_id", law.get("id", ""))) for law in laws}
+        known_sections = {
+            _canonical_section(law.get("section_id") or law.get("id") or "")
+            for law in laws
+        }
+        known_sections.discard("")
         for violation in report.violations:
-            if not violation.law_section or section_id(violation.law_section) not in known_sections:
+            if not violation.law_section or not _is_retrieved_section(
+                violation.law_section, known_sections
+            ):
                 raise ValueError(f"Reasoning cited an unretrieved law: {violation.law_section!r}.")
         known_vehicles = {str(track["id"]) for track in tracking_data.get("trajectories", [])}
         if any(str(vehicle.id) not in known_vehicles for vehicle in report.vehicles):

@@ -135,7 +135,7 @@ def build_catalog(parents):
 
 
 def _call_groq(system: str, user: str, model: str, api_key: str,
-               max_tokens: int = 2000, retries: int = 5) -> str:
+               max_tokens: int = 4096, retries: int = 5) -> str:
     """Call the Groq API (OpenAI-compatible) with exponential-backoff retries.
 
     Sends a two-message chat completion request (system + user) and returns

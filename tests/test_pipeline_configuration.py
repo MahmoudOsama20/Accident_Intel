@@ -140,6 +140,44 @@ def test_reasoning_rejects_invented_references(monkeypatch, field):
         analyze_accident('Observed scene', {'trajectories': []}, [], Settings(_env_file=None, reasoning_mock=False))
 
 
+def test_reasoning_accepts_subdivision_citations_of_retrieved_sections(monkeypatch):
+    from src.api.services.reasoning_service import analyze_accident
+    from src.reasoning import reasoning_accident
+    report = {
+        'overall_assessment': 'Vehicle 1 entered on a red indication.',
+        'overall_level': 'potential_responsibility',
+        'vehicles': [{'id': 1, 'role': 'primary_at_fault', 'violations': ['red signal']}],
+        'violations': [{
+            'law_section': 'VTL § 1111(a)1',
+            'description': 'Failed to obey the red signal indication.',
+            'severity': 'major',
+        }],
+        'confidence': 0.8,
+        'limitations': [],
+    }
+    monkeypatch.setattr(reasoning_accident, 'analyze_accident', lambda *a, **kw: report)
+    result = analyze_accident(
+        'Observed scene',
+        {'trajectories': [{'id': 1, 'class': 'car', 'frames': []}]},
+        [{'section_id': 'VTL-1111', 'title': 'Traffic-control signal indications', 'content': '...'}],
+        Settings(_env_file=None, reasoning_mock=False),
+    )
+    assert result['violations'][0]['law_section'] == 'VTL § 1111(a)1'
+
+
+@pytest.mark.parametrize('citation,known,accepted', [
+    ('1111(a)1', {'1111'}, True),
+    ('VTL § 1111(a)(1)', {'1111'}, True),
+    ('1111(a)1', {'1111-a'}, True),
+    ('1111-f', {'1111'}, False),
+    ('1112(a)', {'1111'}, False),
+    ('VTL-1111', {'1111'}, True),
+])
+def test_law_citation_normalization(citation, known, accepted):
+    from src.api.services.reasoning_service import _is_retrieved_section
+    assert _is_retrieved_section(citation, known) is accepted
+
+
 def test_law_corpus_error_is_actionable_in_api(test_client, tmp_path, monkeypatch):
     settings = get_settings()
     monkeypatch.setattr(settings, 'rag_mock', False)

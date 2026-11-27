@@ -34,12 +34,17 @@ substitute sample accident results. The existing project `.env` is read from the
 - Retrieval: `RAG_OUT_DIR=data/traffic_laws/chunks` must contain `parents.json` and `children.jsonl`.
   Hybrid dense/BM25 retrieval with reranking is the default; an empty dense index is built on first use.
   `RAG_MODE=bm25` and `RAG_RERANK=false` explicitly select a lighter configuration without embedding downloads.
-- Reasoning: `OPENAI_API_KEY`, optional `OPENAI_BASE_URL`, and `REASONING_MODEL` (default `gpt-4o-mini`).
-  Set the API base, not the full chat endpoint: for OpenRouter use `https://openrouter.ai/api/v1`,
-  without `/chat/completions`. The SDK adds that path. Accident Intel also normalizes a pasted
+- Reasoning: `OPENAI_API_KEY`, optional `OPENAI_BASE_URL`, and `REASONING_MODEL`
+  (default `openai/gpt-oss-120b` on OpenRouter). When no base URL is supplied, OpenRouter
+  (`https://openrouter.ai/api/v1`) is used. Set the API base, not the full chat endpoint,
+  without `/chat/completions`; the SDK adds that path. Accident Intel also normalizes a pasted
   chat endpoint to avoid duplicate paths and reports endpoint/model configuration errors on 404.
-  Existing OpenRouter keys automatically use its endpoint. The visual description, bounded tracking
-  summary, retrieved passages, and unverified user context are passed to the reasoning model.
+  The visual description, bounded tracking summary, retrieved passages, and unverified user
+  context are first passed to the fact-extraction prompt and then to the five-part fault analysis.
+  `REASONING_MAX_TOKENS` (default 4096) bounds the fault analysis and `REASONING_FACT_MAX_TOKENS`
+  (default 4096) bounds fact extraction. `gpt-oss-120b` can spend part of the fact-extraction
+  budget on reasoning tokens, so a low value can truncate before the JSON facts are emitted;
+  if extraction is still truncated, reasoning continues from the raw evidence instead of failing.
 
 `VLM_API` no longer selects the video backend; it may remain in `.env` for repair-cost analysis.
 Use `VIDEO_VLM_API` to select local or hosted video analysis without changing that separate pipeline.

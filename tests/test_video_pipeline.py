@@ -146,7 +146,9 @@ def test_real_adapters_pass_video_tracking_and_context_through_models(test_clien
                 assert description in content and 'VTL-TEST' in content and '"id": 7' in content
                 assert 'Review the green vehicle' in content
                 seen['reasoning'] = True
-                stages.append('reasoning')
+                # The reasoning stage makes two calls: fact extraction, then fault analysis.
+                if 'reasoning' not in stages:
+                    stages.append('reasoning')
                 result = json.dumps({'overall_assessment': 'No observed collision.', 'overall_level': 'insufficient_evidence',
                                      'vehicles': [], 'violations': [], 'confidence': 0.8, 'limitations': ['Short clip.']})
             return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=result))])
